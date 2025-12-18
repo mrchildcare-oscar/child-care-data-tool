@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>California Child Care Data Explorer</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            opacity: 0.95;
+            font-size: 1.05em;
+        }
+
+        .controls {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .control-section {
+            margin-bottom: 20px;
+        }
+
+        .control-section h3 {
+            color: #667eea;
+            margin-bottom: 12px;
+            font-size: 1.1em;
+        }
+
+        .preset-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .preset-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .preset-btn.secondary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 0.95em;
+        }
+
+        .form-group select, .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e1e8ed;
+            border-radius: 6px;
+            font-size: 1em;
+            background: white;
+            transition: border-color 0.3s;
+        }
+
+        .form-group select:focus, .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .help-text {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-top: 4px;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .chart-card h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .chart-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .stat-change {
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .stat-change.positive { color: #28a745; }
+        .stat-change.negative { color: #dc3545; }
+
+        .insight-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+
+        .insight-box h4 {
+            color: #856404;
+            margin-bottom: 8px;
+        }
+
+        .insight-box p {
+            color: #856404;
+            margin: 5px 0;
+            line-height: 1.6;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.1em;
+            color: #6c757d;
+        }
+
+        @media (max-width: 1024px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .preset-buttons {
+                flex-direction: column;
+            }
+
+            .preset-btn {
+                width: 100%;
+            }
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .comparison-table th {
+            background: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            border-bottom: 2px solid #dee2e6;
+            font-weight: 600;
+        }
+
+        .comparison-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .highlight {
+            background: #fff3cd !important;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏫 California Child Care Data Explorer</h1>
+            <p>Explore trends across Bay Area, Los Angeles, and San Diego (1996-2023)</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-section">
+                <h3>Quick Comparisons</h3>
+                <div class="preset-buttons">
+                    <button class="preset-btn" onclick="selectPreset('bay-area-all')">🌉 All Bay Area</button>
+                    <button class="preset-btn" onclick="selectPreset('major-cities')">🏙️ SF vs LA vs SD</button>
+                    <button class="preset-btn" onclick="selectPreset('socal')">☀️ Southern California</button>
+                    <button class="preset-btn" onclick="selectPreset('central-valley')">🌾 Central Valley</button>
+                    <button class="preset-btn secondary" onclick="selectPreset('costs')">💰 Compare Costs</button>
+                    <button class="preset-btn secondary" onclick="selectPreset('supply')">🏢 Compare Supply</button>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <h3>Custom Analysis</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="categorySelect">What do you want to explore?</label>
+                        <select id="categorySelect" onchange="updateMetrics()">
+                            <option value="Cost of Care">💰 Child Care Costs</option>
+                            <option value="Licensed Child Care Supply">🏢 Supply (Facilities & Spaces)</option>
+                            <option value="People">👥 Demographics & Population</option>
+                            <option value="Child Care Request Data">📊 Demand & Requests</option>
+                            <option value="Income & Poverty">💵 Income & Poverty</option>
+                            <option value="Labor Force">👔 Labor Force</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="metricSelect">Specific Metric</label>
+                        <select id="metricSelect">
+                            <option>Loading...</option>
+                        </select>
+                        <div class="help-text" id="metricHelp"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regionSelect">Select Regions (Ctrl/Cmd + Click for multiple)</label>
+                        <select id="regionSelect" multiple size="10">
+                            <optgroup label="─── STATEWIDE ───">
+                                <option value="California">California (State Average)</option>
+                            </optgroup>
+                            <optgroup label="─── AGGREGATES ───">
+                                <option value="Bay Area (Total)">Bay Area (All 9 Counties)</option>
+                            </optgroup>
+                            <optgroup label="─── BAY AREA (9) ───">
+                                <option value="San Francisco" selected>San Francisco</option>
+                                <option value="Alameda">Alameda (Oakland, Berkeley)</option>
+                                <option value="Santa Clara">Santa Clara (San Jose)</option>
+                                <option value="Contra Costa">Contra Costa (Concord, Richmond)</option>
+                                <option value="San Mateo">San Mateo (Redwood City)</option>
+                                <option value="Marin">Marin (San Rafael)</option>
+                                <option value="Napa">Napa</option>
+                                <option value="Solano">Solano (Vallejo, Fairfield)</option>
+                                <option value="Sonoma">Sonoma (Santa Rosa)</option>
+                            </optgroup>
+                            <optgroup label="─── SOUTHERN CA (7) ───">
+                                <option value="Los Angeles" selected>Los Angeles</option>
+                                <option value="San Diego">San Diego</option>
+                                <option value="Orange">Orange (Anaheim, Irvine)</option>
+                                <option value="Riverside">Riverside</option>
+                                <option value="San Bernardino">San Bernardino</option>
+                                <option value="Ventura">Ventura (Oxnard)</option>
+                                <option value="Imperial">Imperial (El Centro)</option>
+                            </optgroup>
+                            <optgroup label="─── CENTRAL VALLEY (8) ───">
+                                <option value="Fresno">Fresno</option>
+                                <option value="Kern">Kern (Bakersfield)</option>
+                                <option value="San Joaquin">San Joaquin (Stockton)</option>
+                                <option value="Stanislaus">Stanislaus (Modesto)</option>
+                                <option value="Tulare">Tulare (Visalia)</option>
+                                <option value="Merced">Merced</option>
+                                <option value="Madera">Madera</option>
+                                <option value="Kings">Kings (Hanford)</option>
+                            </optgroup>
+                            <optgroup label="─── CENTRAL COAST (5) ───">
+                                <option value="Monterey">Monterey (Salinas)</option>
+                                <option value="San Luis Obispo">San Luis Obispo</option>
+                                <option value="Santa Barbara">Santa Barbara</option>
+                                <option value="Santa Cruz">Santa Cruz</option>
+                                <option value="San Benito">San Benito (Hollister)</option>
+                            </optgroup>
+                            <optgroup label="─── SACRAMENTO REGION (4) ───">
+                                <option value="Sacramento">Sacramento</option>
+                                <option value="Placer">Placer (Roseville)</option>
+                                <option value="El Dorado">El Dorado (Placerville)</option>
+                                <option value="Yolo">Yolo (Davis, Woodland)</option>
+                            </optgroup>
+                            <optgroup label="─── NORTHERN CA (14) ───">
+                                <option value="Shasta">Shasta (Redding)</option>
+                                <option value="Butte">Butte (Chico)</option>
+                                <option value="Humboldt">Humboldt (Eureka)</option>
+                                <option value="Sutter">Sutter (Yuba City)</option>
+                                <option value="Yuba">Yuba (Marysville)</option>
+                                <option value="Tehama">Tehama (Red Bluff)</option>
+                                <option value="Glenn">Glenn (Willows)</option>
+                                <option value="Colusa">Colusa</option>
+                                <option value="Siskiyou">Siskiyou (Yreka)</option>
+                                <option value="Lassen">Lassen (Susanville)</option>
+                                <option value="Del Norte">Del Norte (Crescent City)</option>
+                                <option value="Modoc">Modoc (Alturas)</option>
+                                <option value="Trinity">Trinity (Weaverville)</option>
+                                <option value="Plumas">Plumas (Quincy)</option>
+                            </optgroup>
+                            <optgroup label="─── SIERRA & MOUNTAIN (14) ───">
+                                <option value="Nevada">Nevada (Grass Valley)</option>
+                                <option value="Lake">Lake (Lakeport)</option>
+                                <option value="Mendocino">Mendocino (Ukiah)</option>
+                                <option value="Amador">Amador (Jackson)</option>
+                                <option value="Calaveras">Calaveras (San Andreas)</option>
+                                <option value="Tuolumne">Tuolumne (Sonora)</option>
+                                <option value="Mariposa">Mariposa</option>
+                                <option value="Inyo">Inyo (Bishop)</option>
+                                <option value="Mono">Mono (Bridgeport)</option>
+                                <option value="Alpine">Alpine (Markleeville)</option>
+                                <option value="Sierra">Sierra (Downieville)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="showStateAverage" checked> Always show California average for comparison
+                        </label>
+                        <br><br>
+                        <button class="preset-btn" onclick="updateAll()" style="width: 100%;">🔄 Update Analysis</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="loadingMessage" class="loading">Loading data...</div>
+
+        <div id="content" style="display: none;">
+            <div id="insightBox"></div>
+
+            <div class="stats-grid" id="statsGrid"></div>
+
+            <div class="content-grid">
+                <div class="chart-card">
+                    <h3>📈 Trends Over Time</h3>
+                    <div id="trendChart"></div>
+                </div>
+
+                <div class="chart-card">
+                    <h3>📊 Latest Year Comparison</h3>
+                    <div id="compareChart"></div>
+                </div>
+            </div>
+
+            <div class="chart-card full-width">
+                <h3>🔍 Detailed Comparison Table</h3>
+                <div id="comparisonTable"></div>
+            </div>
+
+            <div class="content-grid">
+                <div class="chart-card">
+                    <h3>📉 Year-over-Year Change (%)</h3>
+                    <div id="changeChart"></div>
+                </div>
+
+                <div class="chart-card">
+                    <h3>🎯 vs State Average (%)</h3>
+                    <div id="diffChart"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+        let currentData = [];
+
+        // Load data
+        Papa.parse('dashboard_data_all_counties_clean.csv', {
+            download: true,
+            header: true,
+            dynamicTyping: true,
+            complete: function(results) {
+                allData = results.data.filter(row => row.geography);
+                console.log('Loaded', allData.length, 'records');
+                document.getElementById('loadingMessage').style.display = 'none';
+                document.getElementById('content').style.display = 'block';
+                updateMetrics();
+                updateAll();
+            },
+            error: function(error) {
+                document.getElementById('loadingMessage').innerHTML = '❌ Error loading data. Make sure dashboard_data_all_counties_clean.csv is in the same folder.';
+            }
+        });
+
+        function selectPreset(preset) {
+            const regionSelect = document.getElementById('regionSelect');
+            const categorySelect = document.getElementById('categorySelect');
+
+            // Clear current selection
+            for (let option of regionSelect.options) {
+                option.selected = false;
+            }
+
+            if (preset === 'bay-area-all') {
+                selectRegions(['San Francisco', 'Alameda', 'Santa Clara', 'Contra Costa', 'San Mateo', 'Marin', 'Sonoma', 'Napa', 'Solano']);
+                categorySelect.value = 'Licensed Child Care Supply';
+            } else if (preset === 'major-cities') {
+                selectRegions(['San Francisco', 'Los Angeles', 'San Diego', 'California']);
+            } else if (preset === 'socal') {
+                selectRegions(['Los Angeles', 'San Diego', 'Orange', 'Riverside', 'San Bernardino', 'Ventura', 'Imperial']);
+                categorySelect.value = 'Licensed Child Care Supply';
+            } else if (preset === 'central-valley') {
+                selectRegions(['Fresno', 'Kern', 'San Joaquin', 'Stanislaus', 'Tulare', 'Merced', 'Madera', 'Kings']);
+                categorySelect.value = 'Licensed Child Care Supply';
+            } else if (preset === 'costs') {
+                selectRegions(['San Francisco', 'Los Angeles', 'San Diego', 'Sacramento', 'California']);
+                categorySelect.value = 'Cost of Care';
+            } else if (preset === 'supply') {
+                selectRegions(['San Francisco', 'Los Angeles', 'San Diego', 'Sacramento', 'Bay Area (Total)']);
+                categorySelect.value = 'Licensed Child Care Supply';
+            }
+
+            updateMetrics();
+            updateAll();
+        }
+
+        function selectRegions(regions) {
+            const regionSelect = document.getElementById('regionSelect');
+            for (let option of regionSelect.options) {
+                if (regions.includes(option.value)) {
+                    option.selected = true;
+                }
+            }
+        }
+
+        function updateMetrics() {
+            const category = document.getElementById('categorySelect').value;
+            const metricSelect = document.getElementById('metricSelect');
+
+            // Get unique metrics for category
+            const metrics = [...new Set(
+                allData
+                    .filter(d => d.category_1 === category)
+                    .map(d => d.metric_full_name)
+            )].sort();
+
+            metricSelect.innerHTML = metrics.map(m => `<option value="${m}">${m}</option>`).join('');
+
+            // Auto-select interesting metrics
+            if (category === 'Cost of Care' && metrics.includes('Annual full-time cost of care - Infant care (0-23 months) - Center')) {
+                metricSelect.value = 'Annual full-time cost of care - Infant care (0-23 months) - Center';
+            }
+        }
+
+        function getSelectedRegions() {
+            const select = document.getElementById('regionSelect');
+            let regions = Array.from(select.selectedOptions).map(opt => opt.value);
+
+            // Auto-add California if checkbox is checked
+            if (document.getElementById('showStateAverage').checked && !regions.includes('California')) {
+                regions.push('California');
+            }
+
+            return regions;
+        }
+
+        function updateAll() {
+            const regions = getSelectedRegions();
+            const category = document.getElementById('categorySelect').value;
+            const metric = document.getElementById('metricSelect').value;
+
+            if (regions.length === 0) {
+                alert('Please select at least one region');
+                return;
+            }
+
+            // Filter data
+            currentData = allData.filter(d =>
+                regions.includes(d.geography) &&
+                d.category_1 === category &&
+                d.metric_full_name === metric &&
+                d.value_numeric != null
+            );
+
+            console.log('Filtered to', currentData.length, 'records');
+
+            if (currentData.length === 0) {
+                alert('No data available for this combination. Try different selections.');
+                return;
+            }
+
+            updateInsights();
+            updateStats();
+            updateTrendChart();
+            updateCompareChart();
+            updateChangeChart();
+            updateDiffChart();
+            updateTable();
+        }
+
+        function updateInsights() {
+            const insights = [];
+            const latestYear = Math.max(...currentData.map(d => d.year));
+            const latestData = currentData.filter(d => d.year === latestYear);
+
+            // Find highest and lowest
+            if (latestData.length > 1) {
+                const sorted = [...latestData].sort((a, b) => b.value_numeric - a.value_numeric);
+                const highest = sorted[0];
+                const lowest = sorted[sorted.length - 1];
+
+                if (highest.value_numeric > lowest.value_numeric * 1.5) {
+                    const diff = ((highest.value_numeric - lowest.value_numeric) / lowest.value_numeric * 100).toFixed(1);
+                    insights.push(`<strong>${highest.geography}</strong> is ${diff}% higher than <strong>${lowest.geography}</strong>`);
+                }
+
+                // Compare to state average
+                const ca = latestData.find(d => d.geography === 'California');
+                if (ca) {
+                    const aboveAvg = latestData.filter(d => d.geography !== 'California' && d.value_numeric > ca.value_numeric * 1.2);
+                    if (aboveAvg.length > 0) {
+                        insights.push(`<strong>${aboveAvg.map(d => d.geography).join(', ')}</strong> significantly above state average`);
+                    }
+                }
+            }
+
+            // Trend analysis
+            const regions = getSelectedRegions();
+            for (let region of regions) {
+                const regionData = currentData.filter(d => d.geography === region).sort((a, b) => a.year - b.year);
+                if (regionData.length >= 2) {
+                    const first = regionData[0];
+                    const last = regionData[regionData.length - 1];
+                    const change = ((last.value_numeric - first.value_numeric) / first.value_numeric * 100);
+
+                    if (Math.abs(change) > 100) {
+                        insights.push(`<strong>${region}</strong>: ${change > 0 ? 'Increased' : 'Decreased'} ${Math.abs(change).toFixed(0)}% since ${first.year}`);
+                    }
+                }
+            }
+
+            if (insights.length > 0) {
+                document.getElementById('insightBox').innerHTML = `
+                    <div class="insight-box">
+                        <h4>💡 Key Insights</h4>
+                        ${insights.map(i => `<p>• ${i}</p>`).join('')}
+                    </div>
+                `;
+            } else {
+                document.getElementById('insightBox').innerHTML = '';
+            }
+        }
+
+        function updateStats() {
+            const latestYear = Math.max(...currentData.map(d => d.year));
+            const regions = getSelectedRegions();
+
+            const html = regions.map(region => {
+                const regionData = currentData.filter(d => d.geography === region).sort((a, b) => a.year - b.year);
+                if (regionData.length === 0) return '';
+
+                const latest = regionData[regionData.length - 1];
+                const first = regionData[0];
+
+                let changeHtml = '';
+                if (regionData.length >= 2) {
+                    const change = ((latest.value_numeric - first.value_numeric) / first.value_numeric * 100);
+                    const changeClass = change >= 0 ? 'positive' : 'negative';
+                    const arrow = change >= 0 ? '↑' : '↓';
+                    changeHtml = `<div class="stat-change ${changeClass}">${arrow} ${Math.abs(change).toFixed(1)}% since ${first.year}</div>`;
+                }
+
+                return `
+                    <div class="stat-box">
+                        <div class="stat-label">${region}</div>
+                        <div class="stat-value">${formatValue(latest.value_numeric, latest.units)}</div>
+                        ${changeHtml}
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('statsGrid').innerHTML = html;
+        }
+
+        function formatValue(value, units) {
+            if (units === 'usd') return `$${value.toLocaleString()}`;
+            if (units === 'percent') return `${value}%`;
+            if (units === 'count') return value.toLocaleString();
+            return value;
+        }
+
+        function updateTrendChart() {
+            const regions = getSelectedRegions();
+            const traces = regions.map(region => {
+                const data = currentData.filter(d => d.geography === region).sort((a, b) => a.year - b.year);
+                return {
+                    x: data.map(d => d.year),
+                    y: data.map(d => d.value_numeric),
+                    name: region,
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    line: { width: 3 },
+                    marker: { size: 8 }
+                };
+            });
+
+            const layout = {
+                xaxis: { title: 'Year' },
+                yaxis: { title: currentData[0]?.units || 'Value' },
+                hovermode: 'closest',
+                showlegend: true,
+                height: 400,
+                margin: { l: 60, r: 40, t: 20, b: 60 }
+            };
+
+            Plotly.newPlot('trendChart', traces, layout, { responsive: true });
+        }
+
+        function updateCompareChart() {
+            const latestYear = Math.max(...currentData.map(d => d.year));
+            const latestData = currentData.filter(d => d.year === latestYear);
+
+            const trace = {
+                x: latestData.map(d => d.geography),
+                y: latestData.map(d => d.value_numeric),
+                type: 'bar',
+                marker: {
+                    color: latestData.map(d => d.geography === 'California' ? '#ffc107' : '#667eea')
+                }
+            };
+
+            const layout = {
+                xaxis: { title: 'Region' },
+                yaxis: { title: currentData[0]?.units || 'Value' },
+                height: 400,
+                margin: { l: 60, r: 40, t: 20, b: 100 }
+            };
+
+            Plotly.newPlot('compareChart', [trace], layout, { responsive: true });
+        }
+
+        function updateChangeChart() {
+            const regions = getSelectedRegions();
+            const traces = regions.map(region => {
+                const data = currentData.filter(d => d.geography === region).sort((a, b) => a.year - b.year);
+                const changes = [];
+
+                for (let i = 1; i < data.length; i++) {
+                    const pct = ((data[i].value_numeric - data[i-1].value_numeric) / data[i-1].value_numeric) * 100;
+                    changes.push({ year: data[i].year, change: pct });
+                }
+
+                return {
+                    x: changes.map(c => c.year),
+                    y: changes.map(c => c.change),
+                    name: region,
+                    type: 'bar'
+                };
+            });
+
+            const layout = {
+                xaxis: { title: 'Year' },
+                yaxis: { title: 'Year-over-Year Change (%)' },
+                barmode: 'group',
+                height: 400,
+                margin: { l: 60, r: 40, t: 20, b: 60 }
+            };
+
+            Plotly.newPlot('changeChart', traces, layout, { responsive: true });
+        }
+
+        function updateDiffChart() {
+            const latestYear = Math.max(...currentData.map(d => d.year));
+            const caData = currentData.find(d => d.geography === 'California' && d.year === latestYear);
+
+            if (!caData) {
+                document.getElementById('diffChart').innerHTML = '<p style="padding: 20px; text-align: center; color: #6c757d;">No California data for comparison</p>';
+                return;
+            }
+
+            const diffData = currentData
+                .filter(d => d.year === latestYear && d.geography !== 'California')
+                .map(d => ({
+                    geography: d.geography,
+                    diff: ((d.value_numeric - caData.value_numeric) / caData.value_numeric) * 100
+                }));
+
+            const trace = {
+                x: diffData.map(d => d.geography),
+                y: diffData.map(d => d.diff),
+                type: 'bar',
+                marker: {
+                    color: diffData.map(d => d.diff >= 0 ? '#28a745' : '#dc3545')
+                }
+            };
+
+            const layout = {
+                xaxis: { title: 'Region' },
+                yaxis: { title: 'Difference from CA Average (%)' },
+                height: 400,
+                margin: { l: 60, r: 40, t: 20, b: 100 }
+            };
+
+            Plotly.newPlot('diffChart', [trace], layout, { responsive: true });
+        }
+
+        function updateTable() {
+            const years = [...new Set(currentData.map(d => d.year))].sort().reverse();
+            const regions = getSelectedRegions();
+
+            let html = '<table class="comparison-table"><thead><tr><th>Region</th>';
+            years.forEach(year => {
+                html += `<th>${year}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            regions.forEach(region => {
+                html += `<tr><td><strong>${region}</strong></td>`;
+                years.forEach(year => {
+                    const data = currentData.find(d => d.geography === region && d.year === year);
+                    const value = data ? formatValue(data.value_numeric, data.units) : 'N/A';
+                    const className = data && data.geography === 'California' ? 'highlight' : '';
+                    html += `<td class="${className}">${value}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            document.getElementById('comparisonTable').innerHTML = html;
+        }
+    </script>
+</body>
+</html>

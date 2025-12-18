@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+
+# Data files (keep only the final clean version)
+rrnetwork_child_care_data_*.csv
+dashboard_data.csv
+dashboard_data_with_bayarea_agg.csv
+dashboard_data_all_counties.csv
+dashboard_data_clean.csv
+san_francisco_all_data.csv
+
+# Analysis outputs
+*.png
+cost_comparison.png
+supply_trends.png
+county_comparison_facilities.png
+population_trends.png
+
+# Reports (optional - remove this line if you want to include reports)
+SAN_FRANCISCO_REPORT.md
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+*.Zone.Identifier
+
+# Logs
+*.log
